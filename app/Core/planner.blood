@@ -1,0 +1,131 @@
+/// The host supplies equality tests over verified content IDs. Names and clock order never
+/// decide which side wins. Zero is reserved for invalid input or an FFI trap.
+namespace relaycore
+
+pub const SAME: u32 = 1
+pub const UP: u32 = 2
+pub const DOWN: u32 = 3
+pub const CONFLICT: u32 = 4
+pub const LOST_LEFT: u32 = 5
+pub const LOST_RIGHT: u32 = 6
+pub const GONE: u32 = 7
+
+/// bits 0 and 1 are presence, bit 2 is equality of both sides, bits 3 and 4
+/// describe equality of each side with the last common content.
+pub fn decide(flags: u32) -> u32 {
+    let mac = flags & 1 != 0
+    let drive = flags & 2 != 0
+    let equal = flags & 4 != 0
+    let old_mac = flags & 8 != 0
+    let old_drive = flags & 16 != 0
+    if flags > 31 || (!mac && old_mac) || (!drive && old_drive) { return 0 }
+    if equal {
+        if !mac || !drive || old_mac != old_drive { return 0 }
+        return SAME
+    }
+    if old_mac && old_drive { return 0 }
+    if mac && drive {
+        if old_mac { return DOWN }
+        if old_drive { return UP }
+        return CONFLICT
+    }
+    if mac { return if old_mac { LOST_RIGHT } else { UP } }
+    if drive { return if old_drive { LOST_LEFT } else { DOWN } }
+    GONE
+}
+
+@export("relay_decide")
+pub fn choose(flags: u32) -> u32 { decide(flags) }
+
+pub fn needs_review(missing: u64, previous: u64) -> bool {
+    missing >= 8 || (missing >= 3 && missing * 4 >= previous)
+}
+
+@export("relay_review")
+pub fn review(missing: u64, previous: u64) -> u32 {
+    if needs_review(missing, previous) { 2 } else { 1 }
+}
+
+/// A deletion never immediately removes the other copy. It may only move to Recovery.
+/// mode 1 is approved against the current batch digest. Mode 2 requests restoration.
+/// flags are a failed scan, an uncertain provider and a batch requiring approval.
+pub fn missing_action(mode: u32, flags: u32, age: f64) -> u32 {
+    if mode > 2 || flags > 7 { return 0 }
+    if mode == 2 { return 3 }
+    if flags & 3 != 0 { return 1 }
+    if mode == 1 || (flags & 4 == 0 && age >= 300.0) { return 2 }
+    1
+}
+
+@export("relay_missing")
+pub fn handle_missing(mode: u32, flags: u32, age: f64) -> u32 { missing_action(mode, flags, age) }
+
+/// Bits are full rescan, matching signature, unchanged placeholder, known digest,
+/// and matching cached exclusion. The last is meaningful only for a blocked item.
+@export("relay_refresh")
+pub fn refresh(flags: u32) -> u32 {
+    if flags > 31 { return 0 }
+    if flags & 1 != 0 { return 1 }
+    if flags & 16 != 0 { return 3 }
+    if flags & 8 != 0 && flags & 6 != 0 { return 2 }
+    1
+}
+
+@export("relay_transfer")
+pub fn transfer(audit: u32, same: u32) -> u32 {
+    if audit > 1 || same > 1 { return 0 }
+    if audit == 1 || same == 0 { 2 } else { 1 }
+}
+
+/// Drive must affirm upload and report no pending activity, exclusions, sharing,
+/// trash or conflicts. Lack of evidence never increments the confirmed counter.
+@export("relay_cloud")
+pub fn cloud(known: u32, value: u32) -> u32 {
+    if known == 0 { return 1 }
+    if value & 60 != 0 { return 4 }
+    if known & 63 == 63 && value & 63 == 1 { return 3 }
+    2
+}
+
+test "competing edits, first sync, edit versus removal, gone" {
+    assert decide(3) == CONFLICT
+    assert decide(11) == DOWN
+    assert decide(19) == UP
+    assert decide(7) == SAME
+    assert decide(31) == SAME
+    assert decide(1) == UP
+    assert decide(2) == DOWN
+    assert decide(9) == LOST_RIGHT
+    assert decide(18) == LOST_LEFT
+    assert decide(0) == GONE
+    assert decide(27) == 0
+}
+test "bulk approval boundary" {
+    assert !needs_review(2, 2)
+    assert needs_review(3, 12)
+    assert !needs_review(3, 13)
+    assert !needs_review(7, 1000)
+    assert needs_review(8, 1000)
+}
+test "no archiving on provider failure or partial scan, even with approval" {
+    for i in 0..8 {
+        let f = i.to_u32()
+        assert missing_action(0, f, 299.99) == 1
+        assert missing_action(2, f, 0.0) == 3
+        if f & 3 != 0 { assert missing_action(1, f, 999.0) == 1 }
+    }
+    assert missing_action(0, 0, 300.0) == 2
+    assert missing_action(0, 4, 300.0) == 1
+    assert missing_action(1, 4, 0.0) == 2
+}
+test "developer files and Blood project markers" {
+    let m = Markers.new()
+    assert classify("a.blood",0,m,PERSONAL,0) != 0
+    assert classify("a.blood",0,m,BACKUP,0) == 0
+    assert classify("a.txt",0,m,PERSONAL,0) == 0
+    assert classify("a.key",0,m,PERSONAL,0) == 0
+    assert classify(".env",0,m,BACKUP,0) != 0
+    assert classify("normal",8,m,PERSONAL,0) != 0
+    m.add("package.blood")
+    assert m.project && m.compiled
+}

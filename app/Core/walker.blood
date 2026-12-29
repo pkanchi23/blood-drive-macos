@@ -1,0 +1,54 @@
+namespace relaycore
+
+/// The host holds a directory snapshot and the native ignore rules. An error invalidates
+/// the whole walk. Nothing from a failed walk can be used as evidence of a missing file.
+pub extern service Directory {
+    fn load(token: u64) -> i64 = "rl_load";
+    fn entry(index: u64, mut name: [u8]) -> u64 = "rl_entry";
+    fn prepare(skip: u32) -> u32 = "rl_prepare";
+    fn accept(index: u64, decision: u32) -> u64 = "rl_accept";
+}
+
+@derive(Copy)
+priv struct Folder { token: u64, depth: u32 }
+
+priv struct Child { name: str, flags: u32 }
+
+priv fn walk(profile: u32) -> u32 needs { Directory } {
+    let todo: Vec<Folder> = []
+    todo.push(Folder {token: 0, depth: 0})
+    while !todo.is_empty() {
+        let next = todo.pop() ?? Folder { token: 0, depth: 161 }
+        if next.depth > 160 { return 2 }
+        let count = Directory.load(next.token)
+        if count < 0 { return 0 }
+        let entries = Vec.with_capacity<Child>(count.to_u64())
+        let markers = Markers.new()
+        let buf: [u8; 4096] = [0; 4096]
+        for i in 0..count.to_u64() {
+            let header = Directory.entry(i, mut buf)
+            let len = header & 65535
+            if len == 0 || len > 4096 { return 0 }
+            let name = std.text.from_utf8_slice(buf[0..len]) ?? ""
+            if name.is_empty() { return 0 }
+            markers.add(name)
+            entries.push(Child {name, flags: (header >> 16).to_u32()})
+        }
+        let skip: u32 = if profile == PERSONAL && markers.project { 1 } else { 0 }
+        let ready = Directory.prepare(skip)
+        if ready == 0 { return 0 }
+        if ready == 2 { continue }
+        for i in 0..entries.len() {
+            let why = classify(entries[i].name, entries[i].flags, markers, profile, next.depth)
+            let token = Directory.accept(i, why)
+            if token == 0 { return 0 }
+            if token > 1 { todo.push(Folder {token, depth: next.depth + 1}) }
+        }
+    }
+    1
+}
+
+@export("relay_scan")
+pub fn relay_scan(profile: u32) -> u32 {
+    provide { Directory } { walk(profile) }
+}

@@ -1,0 +1,49 @@
+/// A fast conservative prefilter. Match ASCII prefixes case-insensitively on the byte
+/// stream before allocating decoded strings. A hit asks the host for full validation.
+/// The caller retains 512 bytes of overlap between adjacent chunks.
+namespace relaycore
+
+priv fn at_ascii(bytes: [u8], start: u64, part: str) -> bool {
+    if bytes.len() - start < part.len() { return false }
+    for i in 0..part.len() {
+        let c = bytes[start + i]
+        let folded = if c >= 65 && c <= 90 { c + 32 } else { c }
+        if folded != part.byte(i) { return false }
+    }
+    true
+}
+
+pub fn suspicious(bytes: [u8]) -> bool {
+    if bytes.len() < 3 { return false }
+    for i in 0..(bytes.len() - 2) {
+        // The first two characters of every candidate are letters.
+        let pair = ((bytes[i] | 32).to_u32() << 8) | (bytes[i+1] | 32).to_u32()
+        let hit = match pair {
+            0x7072 => at_ascii(bytes,i,"private key") || at_ascii(bytes,i,"private_key")
+            0x616b => at_ascii(bytes,i,"akia")
+            0x6768 => at_ascii(bytes,i,"ghp_") || at_ascii(bytes,i,"gho_") || at_ascii(bytes,i,"ghu_") || at_ascii(bytes,i,"ghs_") || at_ascii(bytes,i,"ghr_")
+            0x6769 => at_ascii(bytes,i,"github_pat_")
+            0x786f => at_ascii(bytes,i,"xox")
+            0x736b => at_ascii(bytes,i,"sk-")
+            0x636c => at_ascii(bytes,i,"client_secret")
+            0x6163 => at_ascii(bytes,i,"access_token")
+            0x7265 => at_ascii(bytes,i,"refresh_token")
+            0x6170 => at_ascii(bytes,i,"api_key")
+            0x7061 => at_ascii(bytes,i,"password")
+            _ => false
+        }
+        if hit { return true }
+    }
+    false
+}
+
+@export("relay_trigger")
+pub fn trigger(bytes: [u8]) -> u32 { if suspicious(bytes) { 2 } else { 1 } }
+
+test "all credential markers reach full validation" {
+    for text in ["Private key","aKiA","GHP_","gho_","ghu_","ghs_","ghr_","github_pat_","XoX","sk-","CLIENT_SECRET","access_token","refresh_token","api_key","private_key","password"] {
+        assert suspicious(std.bytes.of_str("Prefix $text"))
+    }
+    assert !suspicious(std.bytes.of_str("No secrets here."))
+    assert !suspicious(std.bytes.of_str(""))
+}

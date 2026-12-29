@@ -1,0 +1,148 @@
+namespace relaycore
+
+/// Codes passed to the host. A zero decision is eligible and remains subject to ignore rules.
+pub const PERSONAL: u32 = 0
+pub const PROJECT: u32 = 1
+pub const BACKUP: u32 = 2
+
+priv const PROJECT_DIR: u32 = 1
+priv const PRIVATE: u32 = 2
+priv const TEMP: u32 = 3
+priv const PACKAGE: u32 = 4
+priv const HIDDEN: u32 = 5
+priv const GENERATED: u32 = 6
+priv const DEV: u32 = 7
+priv const CODE: u32 = 8
+priv const ARCHIVE: u32 = 9
+priv const IGNORE_RULE: u32 = 10
+priv const LINK: u32 = 11
+priv const SPECIAL: u32 = 12
+priv const CLOUD_ONLY: u32 = 13
+priv const INVALID: u32 = 14
+priv const LINKED: u32 = 15
+
+priv fn suffix(n: str) -> str {
+    let i = n.len()
+    while i > 0 {
+        if n.byte(i - 1) == 46 { return n[i..n.len()] }
+        i -= 1
+    }
+    ""
+}
+
+priv fn build_marker(n: str) -> bool {
+    match n {
+        "package.json" | "cargo.toml" | "pom.xml" | "build.gradle" | "build.gradle.kts" |
+        "pyproject.toml" | "setup.py" | "cmakelists.txt" | "makefile" | "pubspec.yaml" |
+        "go.mod" | "package.blood" | "workspace.blood" => true
+        _ => false
+    }
+}
+
+@derive(Copy)
+pub struct Markers {
+    pub project: bool
+    pub compiled: bool
+    pub outputs: bool
+    pub working: bool
+    pub generators: bool
+    pub tooling: bool
+}
+
+pub fn Markers.new() -> Markers {
+    Markers {project: false, compiled: false, outputs: false, working: false, generators: false, tooling: false}
+}
+
+pub fn Markers.add(mut m: Markers, n: str) {
+    if project_marker(n) || n.ends_with(".xcodeproj") || n.ends_with(".xcworkspace") || n.ends_with(".csproj") || n.ends_with(".sln") { m.project = true }
+    if build_marker(n) { m.compiled = true }
+    if n == "outputs" { m.outputs = true }
+    if n == "working" { m.working = true }
+    if n == "tooling" { m.tooling = true }
+    if n == "scripts" || n == "workbook_tooling" { m.generators = true }
+}
+
+/// Explain a skipped directory using the very same markers as the walker.
+@export("relay_project_marker")
+pub fn explain_project(bytes: [u8]) -> u32 {
+    let n = std.text.from_utf8_slice(bytes) ?? ""
+    if n.is_empty() { return 0 }
+    let m = Markers.new()
+    m.add(n)
+    if m.project { 2 } else { 1 }
+}
+
+test "project exclusion explanations match the active marker rules" {
+    assert explain_project(std.bytes.of_str("package.json")) == 2
+    assert explain_project(std.bytes.of_str("example.xcodeproj")) == 2
+    assert explain_project(std.bytes.of_str(".git")) == 2
+    assert explain_project(std.bytes.of_str("plan.pdf")) == 1
+}
+
+priv fn common(n: str, folder: bool, compiled: bool) -> u32 {
+    if restricted(n) || private_extension(n) || n.starts_with("client_secret_") || n.starts_with("service-account-") || n.starts_with("secrets.") { return PRIVATE }
+    if n == ".env" || (n.starts_with(".env.") && n != ".env.example" && n != ".env.sample" && n != ".env.template") { return PRIVATE }
+    if generated(n) || scratch(n) || n.starts_with("._") || n == ".eslintcache" || n == ".prettiercache" || n == "thumbs.db" { return GENERATED }
+    if folder && compiled && (n == "build" || n == "dist" || n == "out" || n == "target") { return GENERATED }
+    if folder && (n.ends_with(".nosync") || n.ends_with(".photoslibrary") || n.ends_with(".app") || n.ends_with(".xcarchive") || n.ends_with(".xcodeproj.data") || n.ends_with(".framework")) { return PACKAGE }
+    if n.ends_with(".gdoc") || n.ends_with(".gsheet") || n.ends_with(".gslides") || n.ends_with(".icloud") || n.ends_with(".gshortcut") { return PACKAGE }
+    0
+}
+
+/// flags: directory, link, special file, unavailable local content, invalid name,
+/// linked across volumes, sensitive name, developer archive.
+pub fn classify(n: str, flags: u32, m: Markers, profile: u32, depth: u32) -> u32 {
+    if flags & 2 != 0 { return LINK }
+    if flags & 4 != 0 { return SPECIAL }
+    if flags & 8 != 0 { return CLOUD_ONLY }
+    if flags & 16 != 0 { return INVALID }
+    if flags & 32 != 0 { return LINKED }
+    let folder = flags & 1 != 0
+    if profile == BACKUP { return common(n, folder, m.compiled) }
+    if n == ".relayignore" { return IGNORE_RULE }
+    if n.starts_with(".relay-tmp-") || n.starts_with("~$") || n.starts_with(".~") || n.starts_with("~lock.") || n.ends_with("~") { return TEMP }
+    if flags & 64 != 0 || system_name(n) || n.ends_with(".p7b") || n.ends_with(".p8") || n.ends_with(".pkcs12") || n.ends_with(".kdb") || n.ends_with(".kdbx") || n.ends_with(".crt") || n.ends_with(".cer") || n.ends_with(".p7c") { return PRIVATE }
+    if bundle(n) || n.ends_with(" alias") { return PACKAGE }
+    if n.starts_with(".") && (profile == PERSONAL || (n != ".gitignore" && n != ".gitattributes" && n != ".editorconfig" && n != ".env.example")) { return HIDDEN }
+    // The host checks the Keynote package before admitting any .key file.
+    if !folder && n.ends_with(".key") { return 0 }
+    let initial = common(n, folder, m.compiled)
+    if initial != 0 || profile != PERSONAL { return initial }
+    if folder {
+        if developer_dir(n) || n.starts_with("cmake-build-") || n.starts_with("node_modules.") || n.starts_with("browser-migration-") || n.ends_with(".git") || n.ends_with(".venv") || (depth == 0 && n == "projects") { return DEV }
+        if (n == "working" && (m.outputs || m.tooling || m.generators)) || (n == "outputs" && (m.working || m.tooling || m.generators)) || (n == "rendered" && (m.working || m.outputs || m.tooling || m.generators)) || (n == "tooling" && (m.working || m.outputs || m.generators)) { return GENERATED }
+    } else {
+        if source_extension(suffix(n)) || n.ends_with(".ts") || n.ends_with(".xcodeproj") || n.ends_with(".npm") || n.ends_with(".tgz") || n.ends_with(".tar.gz") || n.ends_with(".tar.zst") || n.ends_with(".tar.xz") || n.ends_with(".tar.bz2") { return CODE }
+        if flags & 128 != 0 { return ARCHIVE }
+    }
+    0
+}
+
+/// Inspect archive members without extracting them. The host checks credential name patterns.
+@export("relay_archive_name")
+pub fn archive_name(bytes: [u8]) -> u32 {
+    let n = std.text.from_utf8_slice(bytes) ?? ""
+    if n.is_empty() { return 0 }
+    // Share the sensitive-name list with loose files, including an exact .env
+    // component and service-account names. Samples are also excluded in ZIPs.
+    if project_marker(n) || common(n, false, false) == PRIVATE || n == "venv" || n == "__pycache__" || n.starts_with(".env.") { return 2 }
+    let ext = suffix(n)
+    if ext != "css" && source_extension(ext) { return 3 }
+    1
+}
+
+@export("relay_root_name")
+pub fn root_name(bytes: [u8], profile: u32) -> u32 {
+    let n = std.text.from_utf8_slice(bytes) ?? ""
+    if n.is_empty() { return 0 }
+    if profile == BACKUP { return if common(n, true, false) == 0 { 1 } else { 2 } }
+    if n.starts_with(".") || bundle(n) || developer_dir(n) { 2 } else { 1 }
+}
+
+test "archives use the same sensitive-name rules as loose files" {
+    for name in [".env", ".env.local", ".env.example", "client_secret_demo.json", "service-account-demo.json", "secrets.txt", "demo.pem", ".ssh", "package.blood"] {
+        assert archive_name(std.bytes.of_str(name)) == 2
+    }
+    assert archive_name(std.bytes.of_str("main.blood")) == 3
+    assert archive_name(std.bytes.of_str("invoice.pdf")) == 1
+}

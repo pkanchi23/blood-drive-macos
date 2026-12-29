@@ -1,0 +1,47 @@
+# Local tooling and build output
+.tools/
+.build/
+.swiftpm/
+DerivedData/
+.claude/
+.codex/
+__pycache__/
+*.py[cod]
+*.app/
+*.dSYM/
+*.zip
+*.pkg
+*.dmg
+.DS_Store
+
+# Credentials, signing material and account state
+.env
+.env.*
+*.p12
+*.p8
+*.pem
+*.key
+*.mobileprovision
+*.keychain*
+google-client.json
+google-token.json
+google-session.json
+client_secret*.json
+credentials*.json
+service-account*.json
+account.json
+google.conf
+rclone.conf
+
+# Local sync and review data
+RelayBackups/
+Agent Workspace/
+pair.json
+*.sqlite*
+*.db
+*.db-*
+*.log
+*.jsonl
+/app/Measurements/
+/benchmarks/
+/spot/

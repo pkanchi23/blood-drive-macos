@@ -1,0 +1,172 @@
+/// Personal-sync and developer-backup filters. All inputs are normalized folded names.
+namespace relaycore
+
+pub fn developer_dir(n: str) -> bool {
+    match n {
+        "__macosx" | "__pycache__" | "bitbucket" | "bower_components" | "build" | "builds" => true
+        "cache" | "caches" | "carthage" | "cmakefiles" | "code" | "codex" => true
+        "debug" | "deriveddata" | "dev" | "developer" | "developer files" | "developers" => true
+        "development" | "dist" | "emulator" | "env" | "generated code" | "github" => true
+        "gitlab" | "htmlcov" | "node_modules" | "node_modules.old" | "obj" | "out" => true
+        "playwright-report" | "pods" | "python packages" | "release-obj" | "repo" | "repos" => true
+        "repositories" | "site-packages" | "source code" | "src" | "target" | "temp build" => true
+        "test-results" | "vendor/bundle" | "venv" | "virtualenv" | "workbook_tooling" | "xcode" => true
+        "xcuserdata" => true
+        _ => false
+    }
+}
+
+pub fn project_marker(n: str) -> bool {
+    match n {
+        ".git" | ".hg" | ".next" | ".svn" | ".venv" | "__pycache__" => true
+        "build.gradle" | "build.gradle.kts" | "bun.lock" | "cargo.toml" | "cmakelists.txt" | "composer.json" => true
+        "deno.json" | "dockerfile" | "gemfile" | "go.mod" | "gradlew" | "mix.exs" => true
+        "node_modules" | "package-lock.json" | "package.blood" | "package.json" | "package.swift" | "pipfile" => true
+        "pnpm-lock.yaml" | "pom.xml" | "pubspec.yaml" | "pyproject.toml" | "requirements.txt" | "rust-toolchain" => true
+        "setup.py" | "tsconfig.json" | "workspace.blood" | "yarn.lock" => true
+        _ => false
+    }
+}
+
+pub fn source_extension(n: str) -> bool {
+    match n {
+        "a" | "applescript" | "aux" | "bash" | "bat" | "bbl" => true
+        "blg" | "blood" | "c" | "cc" | "cjs" | "class" => true
+        "cmd" | "cpp" | "cs" | "csproj" | "css" | "cts" => true
+        "cxx" | "dart" | "dll" | "dylib" | "elm" | "ex" => true
+        "exs" | "fish" | "fs" | "gem" | "go" | "gradle" => true
+        "h" | "hpp" | "hxx" | "ipynb" | "jar" | "java" => true
+        "js" | "jsx" | "kt" | "kts" | "less" | "lib" => true
+        "lock" | "lua" | "m" | "map" | "mjs" | "mm" => true
+        "mod" | "mts" | "ndjson" | "o" | "pbxproj" | "php" => true
+        "pl" | "pm" | "ps1" | "psd1" | "py" | "pyc" => true
+        "pyi" | "pyo" | "pyw" | "pyx" | "pyz" | "r" => true
+        "rb" | "rmd" | "rs" | "sass" | "scala" | "scpt" => true
+        "scss" | "sh" | "so" | "sql" | "sum" | "svelte" => true
+        "swift" | "tsbuildinfo" | "tsx" | "vb" | "vbs" | "vue" => true
+        "wasm" | "xcconfig" | "zsh" => true
+        _ => false
+    }
+}
+
+pub fn system_name(n: str) -> bool {
+    match n {
+        "application support" | "brave-browser" | "browser data" | "browser profiles" | "chrome profile" | "chrome user data" => true
+        "desktop.ini" | "dockerfile" | "dropbox" | "firefox profiles" | "gemfile" | "google chrome" => true
+        "google drive" | "icloud drive" | "icon\r" | "keychains" | "library backups" | "login items" => true
+        "makefile" | "mobile documents" | "mozilla firefox" | "ntuser.dat" | "onedrive" | "procfile" => true
+        "relaybackups" | "safari profiles" | "thumbs.db" | "user data" | "vagrantfile" => true
+        _ => false
+    }
+}
+
+pub fn generated(n: str) -> bool {
+    match n {
+        ".angular" | ".build" | ".cache" | ".dart_tool" | ".ds_store" | ".expo" => true
+        ".git" | ".gradle" | ".hg" | ".history" | ".idea" | ".ipynb_checkpoints" => true
+        ".mypy_cache" | ".netlify" | ".next" | ".nox" | ".nuxt" | ".nyc_output" => true
+        ".output" | ".parcel-cache" | ".pnpm-store" | ".pytest_cache" | ".ruff_cache" | ".sass-cache" => true
+        ".svelte-kit" | ".svn" | ".swiftpm" | ".terraform" | ".tox" | ".trash" => true
+        ".trashes" | ".turbo" | ".venv" | ".vercel" | ".vite" | ".vscode-server" => true
+        ".wrangler" | ".yarn-cache" | "__pycache__" | "bower_components" | "coverage" | "deriveddata" => true
+        "node_modules" | "venv" => true
+        _ => false
+    }
+}
+
+pub fn restricted(n: str) -> bool {
+    match n {
+        ".auth" | ".aws" | ".azure" | ".bash_history" | ".claude" | ".codex" => true
+        ".config" | ".docker" | ".envrc" | ".git-credentials" | ".gitconfig" | ".gnupg" => true
+        ".kube" | ".local" | ".netrc" | ".npmrc" | ".password-store" | ".pypirc" => true
+        ".ssh" | ".vault-token" | ".zsh_history" | "client_secret.json" | "credentials.json" | "id_dsa" => true
+        "id_ecdsa" | "id_ed25519" | "id_rsa" | "keychains" | "secrets.json" => true
+        _ => false
+    }
+}
+
+pub fn bundle(n: str) -> bool {
+    n.ends_with(".alias") ||
+    n.ends_with(".aplibrary") ||
+    n.ends_with(".app") ||
+    n.ends_with(".band") ||
+    n.ends_with(".bundle") ||
+    n.ends_with(".cache") ||
+    n.ends_with(".crdownload") ||
+    n.ends_with(".dmg") ||
+    n.ends_with(".download") ||
+    n.ends_with(".exe") ||
+    n.ends_with(".fcpbundle") ||
+    n.ends_with(".framework") ||
+    n.ends_with(".gdoc") ||
+    n.ends_with(".gdraw") ||
+    n.ends_with(".gform") ||
+    n.ends_with(".gmap") ||
+    n.ends_with(".gsheet") ||
+    n.ends_with(".gshortcut") ||
+    n.ends_with(".gslides") ||
+    n.ends_with(".icloud") ||
+    n.ends_with(".imovielibrary") ||
+    n.ends_with(".ipa") ||
+    n.ends_with(".ipsw") ||
+    n.ends_with(".iso") ||
+    n.ends_with(".lnk") ||
+    n.ends_with(".logicx") ||
+    n.ends_with(".lrcat") ||
+    n.ends_with(".lrcat-data") ||
+    n.ends_with(".lrdata") ||
+    n.ends_with(".migratedphotolibrary") ||
+    n.ends_with(".msi") ||
+    n.ends_with(".musiclibrary") ||
+    n.ends_with(".nosync") ||
+    n.ends_with(".opdownload") ||
+    n.ends_with(".part") ||
+    n.ends_with(".partial") ||
+    n.ends_with(".photolibrary") ||
+    n.ends_with(".photoslibrary") ||
+    n.ends_with(".pkg") ||
+    n.ends_with(".playground") ||
+    n.ends_with(".plugin") ||
+    n.ends_with(".profile") ||
+    n.ends_with(".pvm") ||
+    n.ends_with(".soundlibrary") ||
+    n.ends_with(".sparsebundle") ||
+    n.ends_with(".swp") ||
+    n.ends_with(".tmp") ||
+    n.ends_with(".tmp-driveupload") ||
+    n.ends_with(".tvlibrary") ||
+    n.ends_with(".vbox") ||
+    n.ends_with(".vmwarevm") ||
+    n.ends_with(".xcarchive") ||
+    n.ends_with(".xcodeproj") ||
+    n.ends_with(".xcworkspace")
+}
+
+pub fn private_extension(n: str) -> bool {
+    n.ends_with(".jks") ||
+    n.ends_with(".kdbx") ||
+    n.ends_with(".key") ||
+    n.ends_with(".keychain-db") ||
+    n.ends_with(".keystore") ||
+    n.ends_with(".mobileprovision") ||
+    n.ends_with(".p12") ||
+    n.ends_with(".pem") ||
+    n.ends_with(".pfx") ||
+    n.ends_with(".tfstate") ||
+    n.ends_with(".tfstate.backup")
+}
+
+pub fn scratch(n: str) -> bool {
+    n.ends_with(".class") ||
+    n.ends_with(".crdownload") ||
+    n.ends_with(".dsym") ||
+    n.ends_with(".log") ||
+    n.ends_with(".o") ||
+    n.ends_with(".part") ||
+    n.ends_with(".pyc") ||
+    n.ends_with(".pyo") ||
+    n.ends_with(".swp") ||
+    n.ends_with(".tmp") ||
+    n.ends_with(".tsbuildinfo")
+}
+

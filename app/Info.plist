@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Blood Drive</string>
+	<key>CFBundleExecutable</key>
+	<string>Blood Drive</string>
+	<key>CFBundleIconFile</key>
+	<string>BloodDrive.icns</string>
+	<key>CFBundleIdentifier</key>
+	<string>app.relayfiles.desktop</string>
+	<key>CFBundleName</key>
+	<string>Blood Drive</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.11.0</string>
+	<key>CFBundleVersion</key>
+	<string>17</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Sync eligible Desktop files between your Mac and the Google Drive folder you chose.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Sync eligible documents between your Mac and the Google Drive folder you chose.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Sync eligible downloads between your Mac and the Google Drive folder you chose.</string>
+	<key>NSFileProviderDomainUsageDescription</key>
+	<string>Read and write your selected folders in Google Drive for desktop.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>Blood Drive • Local release</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Make small copies your agents can search, and send the originals you or your agents choose. Nothing in Photos is changed.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Read your chosen backup folder and verify restored files.</string>
+</dict>
+</plist>
